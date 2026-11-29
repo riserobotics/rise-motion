@@ -34,7 +34,10 @@
         "DISPLAY": "${localEnv:DISPLAY}",
 
         // Prevents Qt GUI crashes
-        "QT_X11_NO_MITSHM": "1"
+        "QT_X11_NO_MITSHM": "1",
+
+        // ROS 2 log format
+        "RCUTILS_CONSOLE_OUTPUT_FORMAT": "[{severity}][{name}]{message}"
     },
 
     // VS Code extensions and settings
@@ -48,9 +51,6 @@
                 "ms-python.vscode-pylance",
                 "ms-python.flake8",
                 "matangover.mypy",
-
-                // Ruff linter
-                "charliermarsh.ruff",
 
                 // C++
                 "ms-vscode.cpptools",
