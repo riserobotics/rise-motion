@@ -1,3 +1,4 @@
 [submodule "rise_motion_dev_ws/src/rise_motion/SOEM"]
 	path = rise_motion_dev_ws/src/rise_motion/SOEM
 	url = https://github.com/riserobotics/SOEM
+	branch = "main"
