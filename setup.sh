@@ -9,7 +9,6 @@
 # It:
 #   - Checks for Docker and VS Code (+ extensions), and offers to install them if missing
 #   - Ensures Docker daemon is running
-#   - Checks Git configuration and prompts to set up a personal access token for GitHub
 #   - Clones the rise-motion repository if not already cloned
 #   - Pulls the RISE-OS Docker image from GitHub Container Registry
 
@@ -31,25 +30,6 @@ detect_host_env() {
         Darwin) echo "macos" ;;
         Linux) grep -qi microsoft /proc/version 2>/dev/null && echo "wsl" || echo "linux" ;;
         *) echo "unknown" ;;
-    esac
-}
-
-get_shell_rc() {
-    case "$(basename "$(getent passwd "$USER" | cut -d: -f7)")" in
-        bash) echo "$HOME/.bashrc" ;;
-        zsh) echo "$HOME/.zshrc" ;;
-        fish) echo "$HOME/.config/fish/config.fish" ;;
-        ksh) echo "$HOME/.kshrc" ;;
-        csh|tcsh) echo "$HOME/.cshrc" ;;
-        *) echo "$HOME/.profile" ;;
-    esac
-}
-
-get_export_cmd() {
-    case "$(basename "$(getent passwd "$USER" | cut -d: -f7)")" in
-        fish) echo "set -gx $1 \"$2\"" ;;
-        csh|tcsh) echo "setenv $1 \"$2\"" ;;
-        *) echo "export $1=\"$2\"" ;;
     esac
 }
 
@@ -82,60 +62,6 @@ ask_yes_no() {
     done
 }
 
-setup_token() {
-    local rc_file="$1"
-    local token_var="$2"
-
-    if [ -n "${!token_var}" ]; then
-        echo -e "${GREEN}GitHub access token found in environment${RESET}"
-        return 0
-    fi
-
-    if [ -f "$rc_file" ]; then
-        token_value=$(
-            grep -E "^(export |setenv |set -gx )?$token_var=" "$rc_file" \
-            | tail -n1 \
-            | sed -E 's/^[^=]+=//; s/^["'\'']//; s/["'\'']$//'
-        )
-
-
-        if [ -n "$token_value" ]; then
-            echo -e "${GREEN}GitHub access token found in $rc_file${RESET}"
-            export "$token_var=$token_value"
-            return 0
-        fi
-    fi
-
-    echo
-    echo -e "${BOLD}${WHITE}===================== GitHub Access Token Required =======================${RESET}"
-    echo
-    echo -e "Create a new personal access token at: ${CYAN}https://github.com/settings/tokens/new${RESET}"
-    echo
-    echo "Token settings:"
-    echo "  Note: Access to rise-motion project"
-    echo "  Expiration: at least 6 months from now"
-    echo
-    echo "Required scopes:"
-    echo "  - repo (full control of repositories - for pushing/pulling code)"
-    echo "  - workflow (update GitHub Actions workflows)"
-    echo "  - read:packages (for pulling Docker images from GHCR)"
-    echo
-    echo "After creating the token, save it somewhere safe, as you won't be able to see it again."
-    echo
-    read -s -p "Enter your personal access token: " token_value
-    echo
-
-    export "$token_var=$token_value"
-
-    echo
-    if ask_yes_no "Save access token to $rc_file for future sessions? (y/n): "; then
-        SAVE_TOKEN_TO_RC=1
-    else
-        SAVE_TOKEN_TO_RC=0
-        echo -e "${YELLOW}Access token will not be persisted. You will need to enter it again next time.${RESET}"
-    fi
-}
-
 print_header() {
     cat <<'EOF'
     
@@ -146,25 +72,6 @@ print_header() {
 █   █ ███ ████  █████      █   █  ███    █   ███  ███  █   █
 
 EOF
-}
-
-save_token_to_rc() {
-    local rc_file="$1"
-    local token_var="$2"
-    local token_value="${!token_var}"
-
-    if ! grep -q "$token_var" "$rc_file" 2>/dev/null; then
-        if [ "${SAVE_TOKEN_TO_RC:-0}" = "1" ]; then
-            echo
-            echo -e "${CYAN}Adding $token_var to $rc_file for future sessions...${RESET}"
-            echo "" >> "$rc_file"
-            echo "# $token_var" >> "$rc_file"
-            echo "$(get_export_cmd "$token_var" "$token_value")" >> "$rc_file"
-            echo -e "${GREEN}Access token saved to $rc_file${RESET}"
-        fi
-    else
-        echo -e "${GREEN}Access token already configured in $rc_file${RESET}"
-    fi
 }
 
 wait_for_confirmation() {
@@ -241,7 +148,7 @@ install_docker() {
 
         wsl)
             echo
-            echo "Start Docker Desktop in Windows and ensure WSL integration is enabledn."
+            echo "Start Docker Desktop in Windows and ensure WSL integration is enabled."
             wait_for_confirmation \
                 "Waiting for Docker to become available via WSL integration... (CTRL+C to exit script)" \
                 "docker info" \
@@ -369,8 +276,6 @@ install_vscode() {
                 echo -e "${CYAN}Installing VS Code via Homebrew...${RESET}"
                 brew install --cask visual-studio-code
                 echo -e "${GREEN}VS Code installed.${RESET}"
-
-             # Homebrew should be installed before if user wanted to, dont offer agian
             else
                 echo -e "Please install VS Code for macOS: ${CYAN}https://code.visualstudio.com/${RESET}"
                 echo "Once installed, ensure 'code' is in your PATH (Help > Shell Command: Install 'code' command), then return here."
@@ -384,7 +289,7 @@ install_vscode() {
 
         wsl)
             echo
-                echo -e "For WSL, install VS Code on Windows: ${CYAN}https://code.visualstudio.com/${RESET}"
+            echo -e "For WSL, install VS Code on Windows: ${CYAN}https://code.visualstudio.com/${RESET}"
             echo "The 'code' command is then automatically available inside WSL."
             echo
             wait_for_confirmation \
@@ -637,21 +542,9 @@ echo
 
 TARGET_REPO="riserobotics/rise-motion"
 TARGET_DIR="rise-motion"
-TOKEN_VAR="RISE_MOTION_ACCESS_TOKEN"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
-
-USER_SHELL=$(basename "$(getent passwd "$USER" | cut -d: -f7)")
-SUPPORTED_SHELLS=("bash" "zsh" "fish" "sh" "ksh" "csh" "tcsh")
-if [[ ! " ${SUPPORTED_SHELLS[@]} " =~ " ${USER_SHELL} " ]]; then
-    echo "Detected shell: $USER_SHELL"
-    echo
-    echo -e "${YELLOW}Warning: Detected shell '$USER_SHELL' may not be fully supported by this setup script.${RESET}"
-    echo "You may need to manually set the RISE_MOTION_ACCESS_TOKEN environment variable in your shell configuration file."
-    echo
-fi
-RC=$(get_shell_rc)
 
 GIT_REMOTE=$(git config --get remote.origin.url 2>/dev/null || echo "")
 IN_TARGET_REPO=false
@@ -663,61 +556,11 @@ if git rev-parse --git-dir > /dev/null 2>&1 && [ "$SCRIPT_DIR" = "$(git rev-pars
     fi
 fi
 
-
-if [ "$IN_TARGET_REPO" = true ]; then
-
-    echo -e "${CYAN}Checking Git remote configuration...${RESET}"
-
-    if [[ "$GIT_REMOTE" =~ ^https://[^@]+@github\.com/ ]]; then
-        echo
-        echo "Repository remote uses an embedded access token for HTTPS."
-    else
-        echo
-        echo -e "${YELLOW}WARNING: Repository remote is NOT configured with an embedded HTTPS access token.${RESET}"
-        echo "Dev container environments require token-based HTTPS remotes (https://<token>@github.com/owner/repo.git)."
-        echo "Current remote URL: $GIT_REMOTE"
-        echo
-        echo "Please update the remote to use an embedded personal access token, or re-clone the repository using such a URL."
-        echo
-        if ask_yes_no "Update the remote URL to HTTPS with a personal access token now? (y/n): "; then
-            setup_token "$RC" "$TOKEN_VAR"
-
-            if [ -z "${!TOKEN_VAR}" ]; then
-                echo -e "${RED}ERROR: Access token required. Aborting.${RESET}"
-                exit 1
-            fi
-
-            NEW_URL="https://${!TOKEN_VAR}@github.com/${TARGET_REPO}.git"
-
-            echo "Updating remote URL to token-based HTTPS URL: https://***@github.com/${TARGET_REPO}.git"
-            git remote set-url origin "$NEW_URL"
-            GIT_REMOTE="$NEW_URL"
-            echo -e "${GREEN}Remote URL updated successfully!${RESET}"
-            echo
-
-            if [ -n "${!TOKEN_VAR}" ]; then
-                save_token_to_rc "$RC" "$TOKEN_VAR"
-            fi
-
-        else
-            echo -e "${YELLOW}Continuing without updating remote.${RESET}"
-            echo -e "${YELLOW}Be aware that Git operations inside the dev container will fail due to lack of authentication.${RESET}"
-            echo "Git operations must be performed from the host environment, outside the dev container."
-        fi
-    fi
-else
+if [ "$IN_TARGET_REPO" = false ]; then
     echo -e "${YELLOW}[Warning] This script was not run within the ${TARGET_REPO} repository.${RESET}"
     echo
     if ! ask_yes_no "Do you want to clone the ${TARGET_REPO} repository? (y/n): "; then
         echo -e "${RED}Setup cancelled. Please run this script from within the ${TARGET_REPO} repository.${RESET}"
-        exit 1
-    fi
-
-    setup_token "$RC" "$TOKEN_VAR"
-
-    if [ -z "${!TOKEN_VAR}" ]; then
-        echo -e "${RED}ERROR: GitHub access token is required to clone the repository.${RESET}"
-        echo -e "${RED}Setup cancelled.${RESET}"
         exit 1
     fi
 
@@ -727,19 +570,12 @@ else
 
     echo
     git clone --recurse-submodules \
-        "https://${!TOKEN_VAR}@github.com/${TARGET_REPO}.git" \
+        "https://github.com/${TARGET_REPO}.git" \
         "$CLONE_DIR/$TARGET_DIR"
 
     echo
     echo -e "${GREEN}Repository cloned successfully!${RESET}"
-
-    if [ -n "${!TOKEN_VAR}" ]; then
-        save_token_to_rc "$RC" "$TOKEN_VAR"
-    fi
 fi
-
-echo
-echo -e "${GREEN}GitHub access token setup complete!${RESET}"
 
 echo
 echo -e "${BOLD}${WHITE}===================== Setting up Docker environment ======================${RESET}"
