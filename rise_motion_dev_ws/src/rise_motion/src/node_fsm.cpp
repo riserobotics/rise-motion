@@ -39,6 +39,8 @@ std::string StateMachine::state_to_string(State s) {
     return "Operational";
   case State::Error:
     return "Error";
+  case State::Calibrating:
+    return "Calibrating";
   }
   return "Unknown";
 }
@@ -53,6 +55,8 @@ std::string StateMachine::event_to_string(Event e) {
     return "ToOperational";
   case Event::ToError:
     return "ToError";
+  case Event::ToCalibrating:
+    return "ToCalibrating";
   }
   return "Unknown";
 }
@@ -63,8 +67,11 @@ std::map<std::pair<StateMachine::State, StateMachine::Event>,
          StateMachine::State>
     StateMachine::transition_table = {
         {{State::Idle, Event::ToInitialized}, State::Initialized},
-        {{State::Idle, Event::ToError}, State::Initialized},
+        {{State::Idle, Event::ToError}, State::Error},
         {{State::Initialized, Event::ToOperational}, State::Operational},
         {{State::Initialized, Event::ToError}, State::Error},
+        {{State::Initialized, Event::ToCalibrating}, State::Calibrating},
         {{State::Operational, Event::ToError}, State::Error},
-        {{State::Error, Event::ToIdle}, State::Idle}};
+        {{State::Error, Event::ToIdle}, State::Idle},
+        {{State::Calibrating, Event::ToInitialized}, State::Initialized},
+        {{State::Calibrating, Event::ToError}, State::Error}};

@@ -6,8 +6,8 @@
 
 class StateMachine {
 public:
-  enum class State { Idle, Initialized, Operational, Error };
-  enum class Event { ToIdle, ToInitialized, ToOperational, ToError };
+  enum class State { Idle, Initialized, Operational, Error, Calibrating };
+  enum class Event { ToIdle, ToInitialized, ToOperational, ToError, ToCalibrating };
 
   StateMachine();
 
