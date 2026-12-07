@@ -11,6 +11,8 @@
 #include <rise_motion_messages/msg/state_current_msg.hpp>
 #include <mutex>
 #include <std_srvs/srv/set_bool.hpp>
+#include <rise_motion_messages/srv/switch_mode_of_operation_srv.hpp>
+#include <std_srvs/srv/trigger.hpp>
 
 class EthercatNode : public rclcpp::Node {
 public:
@@ -30,6 +32,8 @@ private:
   rclcpp::TimerBase::SharedPtr feedback_timer_;
   rclcpp::Service<rise_motion_messages::srv::EnableEthercatSrv>::SharedPtr enable_srv_;
   rclcpp::Service<std_srvs::srv::SetBool>::SharedPtr enable_motion_srv_;
+  rclcpp::Service<rise_motion_messages::srv::SwitchModeOfOperationSrv>::SharedPtr switch_mode_srv_;
+  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr request_initialized_srv_;
   rclcpp::Service<rise_motion_messages::srv::SDOReadSrv>::SharedPtr sdo_read_srv_;
   rclcpp::Service<rise_motion_messages::srv::SDOWriteSrv>::SharedPtr sdo_write_srv_;
 
@@ -42,6 +46,12 @@ private:
   void enableMotionServiceCallback(
     const std::shared_ptr<std_srvs::srv::SetBool::Request> request,
     std::shared_ptr<std_srvs::srv::SetBool::Response> response);
+  void switchModeServiceCallback(
+    const std::shared_ptr<rise_motion_messages::srv::SwitchModeOfOperationSrv::Request> request,
+    std::shared_ptr<rise_motion_messages::srv::SwitchModeOfOperationSrv::Response> response);
+  void requestInitializedServiceCallback(
+    const std::shared_ptr<std_srvs::srv::Trigger::Request> request,
+    std::shared_ptr<std_srvs::srv::Trigger::Response> response);
   void sdoReadServiceCallback(
       const std::shared_ptr<rise_motion_messages::srv::SDOReadSrv::Request>
 	  request,

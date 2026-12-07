@@ -131,6 +131,30 @@ void ECManager::cyclic_loop() {
     int wkc;
     next += period;
 
+    // switch mode of operation
+    if (calibrating_requested_.load() && !motion_enabled) {
+
+      // Configuring Drives
+      for (size_t i = 0; i < motors.size(); i++) {
+        CiA402Motor &m = motors[i];
+        // Setting ModeOfOperation to requested mode
+        m.set_mode_of_operation(static_cast<CiA402Motor::ModeOfOperation>(requested_mode_of_operation_.load()));
+      }
+
+      // Transitioning CiA402 State Machine to OPERATION_ENABLED
+      if (!transition_motors_to(CiA402Motor::State::OPERATION_ENABLED)) {
+        RCLCPP_ERROR(logger, "Couldn't transition all motors to OPERATION_ENABLED");
+        notify_state_event(ECManager::StateEvent::Error);
+        shutdown();
+        return;
+      }
+
+      RCLCPP_INFO(logger, "All motors in operation_enabled");
+
+      motion_enabled = true;
+      notify_state_event(StateEvent::Calibrating);
+    }
+
     // enable motor motion
     if (motion_enable_requested_.load() && !motion_enabled) {
 
@@ -163,7 +187,7 @@ void ECManager::cyclic_loop() {
     }
 
     // disable motor motion
-    if (!motion_enable_requested_.load() && motion_enabled) {
+    if (!motion_enable_requested_.load() && !calibrating_requested_.load() && motion_enabled) {
 
       if (!transition_motors_to(CiA402Motor::State::SWITCH_ON_DISABLED)) {
         RCLCPP_ERROR(logger, "Couldn't transition all motors to SWITCH_ON_DISABLED");
@@ -284,8 +308,29 @@ void ECManager::stop() { running_ = false; }
 
 bool ECManager::is_running() { return running_; }
 
-void ECManager::request_motion_enable(bool enable) {
+bool ECManager::request_motion_enable(bool enable) {
+  if (enable && calibrating_requested_.load()) {
+    return false;
+  }
+
   motion_enable_requested_.store(enable);
+  return true;
+}
+
+bool ECManager::request_calibrating_state(int8 mode_of_operation) {
+  if (motion_enable_requested_.load()) {
+    return false;
+  }
+
+  calibrating_requested_.store(true);
+  requested_mode_of_operation_.store(mode_of_operation);
+  return true;
+}
+
+bool ECManager::request_initialized_state(void) {
+  calibrating_requested_.store(false);
+  motion_enable_requested_.store(false);
+  return true;
 }
 
 bool ECManager::get_motor_values_apsa(std::vector<int32_t> &motor_values) {

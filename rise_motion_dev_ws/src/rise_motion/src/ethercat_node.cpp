@@ -16,6 +16,10 @@ EthercatNode::EthercatNode(ECManager &ec_manager)
               transition_state(StateMachine::Event::ToInitialized);
               break;
 
+          case ECManager::StateEvent::Calibrating:
+              transition_state(StateMachine::Event::ToCalibrating);
+              break;
+
           case ECManager::StateEvent::MotionEnabled:
               transition_state(StateMachine::Event::ToOperational);
               break;
@@ -48,9 +52,17 @@ EthercatNode::EthercatNode(ECManager &ec_manager)
       "enable_ethercat",
       std::bind(&EthercatNode::enableServiceCallback, this, _1, _2));
 
+  switch_mode_srv_ = create_service<rise_motion_messages::srv::SwitchModeOfOperationSrv>(
+      "switch_mode",
+      std::bind(&EthercatNode::switchModeServiceCallback, this, _1, _2));
+
+  request_initialized_srv_ = create_service<std_srvs::srv::Trigger>(
+      "request_initialized",
+      std::bind(&EthercatNode::requestInitializedServiceCallback, this, _1, _2));
+
   enable_motion_srv_ = create_service<std_srvs::srv::SetBool>(
-    "enable_motion",
-    std::bind(&EthercatNode::enableMotionServiceCallback, this, _1, _2));
+      "enable_motion",
+      std::bind(&EthercatNode::enableMotionServiceCallback, this, _1, _2));
 
   sdo_read_srv_ = create_service<rise_motion_messages::srv::SDOReadSrv>(
       "sdo_read",
@@ -150,6 +162,48 @@ void EthercatNode::enableServiceCallback(
   response->status_enable = ethercat_enabled_ ? 1 : 0;
 }
 
+void EthercatNode::switchModeServiceCallback(
+  const std::shared_ptr<rise_motion_messages::srv::SwitchModeOfOperationSrv::Request> request,
+  std::shared_ptr<rise_motion_messages::srv::SwitchModeOfOperationSrv::Response> response) {
+
+  StateMachine::State current_state;
+
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    current_state = fsm_.get_state();
+  }
+
+  if (!ec_manager_.is_running() || current_state != StateMachine::State::Initialized) {
+    response->success = false;
+    response->message = "rise-motion is not in INITIALIZED";
+    return;
+  }
+
+  response->success = ec_manager_.request_calibrating_state(request->mode_of_operation);
+  response->message = response->success ? "Switching Mode of Operation requested" : "Could not transition to CALIBRATING";
+}
+
+void EthercatNode::requestInitializedServiceCallback(
+  const std::shared_ptr<std_srvs::srv::Trigger::Request>,
+  std::shared_ptr<std_srvs::srv::Trigger::Response> response) {
+
+  StateMachine::State current_state;
+
+  {
+    std::lock_guard<std::mutex> lock(state_mutex_);
+    current_state = fsm_.get_state();
+  }
+
+  if (current_state != StateMachine::State::Calibrating || current_state != StateMachine::State::Operational) {
+    response->success = false;
+    response->message = "rise-motion must be in state CALIBRATING or OPERATIONAL to switch to INITIALIZED";
+    return;
+  }
+
+  response->success = ec_manager_.request_initialized_state();
+  response->message = response->success ? "Transition to INITIALIZED requested" : "Could not transition to INITIALIZED";
+}
+
 void EthercatNode::enableMotionServiceCallback(
   const std::shared_ptr<std_srvs::srv::SetBool::Request> request,
   std::shared_ptr<std_srvs::srv::SetBool::Response> response) {
@@ -168,15 +222,11 @@ void EthercatNode::enableMotionServiceCallback(
       return;
     }
 
-    ec_manager_.request_motion_enable(true);
-
-    response->success = true;
+    response->success = ec_manager_.request_motion_enable(true);
     response->message = "Activation of motor motion requested";
 
   } else {
-    ec_manager_.request_motion_enable(false);
-
-    response->success = true;
+    response->success = ec_manager_.request_motion_enable(false);
     response->message = "Deactivation of motor motion requested";
   }
 }

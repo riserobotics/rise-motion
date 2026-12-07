@@ -18,6 +18,7 @@ public:
 
   enum class StateEvent {
     Initialized,
+    Calibrating,
     MotionEnabled,
     MotionDisabled,
     Error
@@ -30,7 +31,9 @@ public:
   bool is_running();
   void stop();
 
-  void request_motion_enable(bool enable);
+  bool request_motion_enable(bool enable);
+  bool request_calibrating_state(int8 mode_of_operation);
+  bool request_initialized_state(void);
 
   // APSA-based motor value transfer (lock-free)
   bool get_motor_values_apsa(std::vector<int32_t>& motor_values);
@@ -43,6 +46,8 @@ public:
 private:
   std::function<void(StateEvent)> state_callback_;
   std::atomic<bool> motion_enable_requested_{false};
+  std::atomic<bool> calibrating_requested_{false};
+  std::atomic<int8> requested_mode_of_operation_;
 
   void notify_state_event(StateEvent event);
 
