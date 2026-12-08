@@ -47,7 +47,7 @@ private:
   std::function<void(StateEvent)> state_callback_;
   std::atomic<bool> motion_enable_requested_{false};
   std::atomic<bool> calibrating_requested_{false};
-  std::atomic<int8> requested_mode_of_operation_;
+  std::atomic<int8> requested_mode_of_operation_{0};
 
   void notify_state_event(StateEvent event);
 

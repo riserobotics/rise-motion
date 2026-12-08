@@ -322,8 +322,9 @@ bool ECManager::request_calibrating_state(int8 mode_of_operation) {
     return false;
   }
 
-  calibrating_requested_.store(true);
   requested_mode_of_operation_.store(mode_of_operation);
+  calibrating_requested_.store(true);
+  
   return true;
 }
 
