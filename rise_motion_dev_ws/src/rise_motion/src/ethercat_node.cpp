@@ -194,7 +194,7 @@ void EthercatNode::requestInitializedServiceCallback(
     current_state = fsm_.get_state();
   }
 
-  if (current_state != StateMachine::State::Calibrating || current_state != StateMachine::State::Operational) {
+  if (current_state != StateMachine::State::Calibrating && current_state != StateMachine::State::Operational) {
     response->success = false;
     response->message = "rise-motion must be in state CALIBRATING or OPERATIONAL to switch to INITIALIZED";
     return;
