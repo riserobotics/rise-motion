@@ -148,10 +148,17 @@ void ECManager::cyclic_loop() {
     return;
   }
 
+  if (!transition_motors_to(CiA402Motor::State::SWITCH_ON_DISABLED)) {
+        RCLCPP_ERROR(logger, "Couldn't transition all motors to SWITCH_ON_DISABLED");
+        notify_state_event(StateEvent::Error);
+        shutdown();
+        return;
+      }
+
   notify_state_event(StateEvent::Initialized);
   bool motion_enabled = false;
 
-
+  
   RCLCPP_INFO(logger, "Entering Cyclic Loop");
   next = std::chrono::steady_clock::now();
   while (running_) {
@@ -349,8 +356,9 @@ bool ECManager::request_calibrating_state(int8 mode_of_operation) {
     return false;
   }
 
-  calibrating_requested_.store(true);
   requested_mode_of_operation_.store(mode_of_operation);
+  calibrating_requested_.store(true);
+  
   return true;
 }
 
