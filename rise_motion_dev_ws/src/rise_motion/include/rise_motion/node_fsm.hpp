@@ -3,10 +3,17 @@
 #include <rclcpp/logger.hpp>
 #include <string>
 #include <utility>
+#include "rise_motion_messages/msg/state_current_msg.hpp"
 
 class StateMachine {
 public:
-  enum class State { Idle, Initialized, Operational, Error, Calibrating };
+  enum class State {
+      Idle = rise_motion_messages::msg::StateCurrentMsg::IDLE,
+      Initialized = rise_motion_messages::msg::StateCurrentMsg::INITIALIZED,
+      Operational = rise_motion_messages::msg::StateCurrentMsg::OPERATIONAL,
+      Error = rise_motion_messages::msg::StateCurrentMsg::ERROR,
+      Calibrating = rise_motion_messages::msg::StateCurrentMsg::CALIBRATING
+  };
   enum class Event { ToIdle, ToInitialized, ToOperational, ToError, ToCalibrating };
 
   StateMachine();
